@@ -1,0 +1,10 @@
+project_id = "pagevault"
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/reset-password", "http://localhost:5173/account"]
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+[functions.vault]
+verify_jwt = false
