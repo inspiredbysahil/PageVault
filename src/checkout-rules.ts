@@ -11,5 +11,3 @@ export function fitScale(mode:'width'|'page',width:number,height:number,pageWidt
  if([width,height,pageWidth,pageHeight].some(n=>!Number.isFinite(n)||n<=0))return 0;
  return mode==='page'?Math.min(width/pageWidth,height/pageHeight):width/pageWidth;
 }
-
-export function validEvidence(file:{size:number;type:string}|null|undefined):boolean{return !!file&&Number.isFinite(file.size)&&file.size>0&&file.size<=2097152&&['image/jpeg','image/png','image/webp'].includes(file.type)}
