@@ -1,0 +1,1 @@
+export default {darkMode:'class',content:['./index.html','./src/**/*.{ts,tsx}'],theme:{extend:{colors:{paper:'var(--paper)',ink:'var(--ink)',muted:'var(--muted)',line:'var(--line)',surface:'var(--surface)',accent:'var(--accent)'},fontFamily:{serif:['Georgia','serif'],sans:['Inter','system-ui','sans-serif']}}},plugins:[]};

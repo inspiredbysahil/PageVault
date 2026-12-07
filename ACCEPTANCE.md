@@ -1,0 +1,23 @@
+# PageVault launch acceptance checklist
+
+**Status at delivery:** live integration and browser tests NOT RUN. No connected Supabase project or npm network access was available. These are executable manual scenarios and expected results, not evidence that the app passed them. Source-contract checks are separate. Use an isolated staging project, a harmless self-authored test PDF, two confirmed customer accounts (A and B) and one authorized admin. Do not transfer real money during testing; use a test-only reference that you deliberately verify as a staging simulation, never approve a fabricated reference in production. Log date, tester and actual result for every case. Remove staging data before launch.
+
+| # | Scenario | Test steps and expected result | Status |
+|---|---|---|---|
+| 1 | Register | Register A and B, confirm email, log in, refresh, sign out, test recovery. Both profiles must be `customer`; injecting `role:admin` signup metadata has no effect. | Not run |
+| 2 | Browse | Admin uploads a separate cover and original, creates category, publishes a product. An anonymous customer sees it; unpublished/archived listings do not appear. Search, category and sorting work. | Not run |
+| 3 | Order | A clicks Buy now twice. One pending order is reused; amount/payee are snapped from database. Modify browser input and confirm no price override. Scan QR in a UPI app without completing transfer; confirm recipient and amount. | Not run |
+| 4 | Submit UTR | Use test reference and valid optional image, submit. Order becomes `under_review`; payment is `submitted`. Reject invalid extensions, >2 MiB evidence, duplicate references and requests beyond budget. | Not run |
+| 5 | Admin queue | Admin sees pending payment, amount, reference, buyer, order, screenshot. B sees no A records. A cannot open evidence via Storage. | Not run |
+| 6 | Approve | Admin deliberately simulates verification in staging and approves. Order/payment become completed/verified; exactly one purchase and one audit entry exist. Repeat/concurrently approve; second call must fail without second grant. Also test rejection reason and resubmission with corrected reference. | Not run |
+| 7 | Library | A's library shows product, order ID, verified status, purchase date, progress. B's library does not. | Not run |
+| 8 | Unauthorized PDF | B sends POST to Edge `vault?action=book` with A's purchase UUID and `mode:view`: 403. No JWT: 401. Try direct Storage object URL or signed URL creation: denied. | Not run |
+| 9 | View-only | A opens reader, zooms, navigates; no app download/print control. Network response is a watermarked PDF with no-store; original storage URL/path inaccessible to customer. `mode:download` returns 403. | Not run |
+| 10 | Download | Publish a downloadable second product, approve A's test purchase. A can save the stamped file; B receives 403; changing access mode to view prevents future direct download. | Not run |
+| 11 | Watermark | Inspect every page of a multi-page original and buyer copy. Buyer copy has repeated diagonal email/order ID; original remains unchanged. Check rotated/landscape and small pages. | Not run |
+| 12 | No escalation | Attempt profile role change, direct order/payment status update, purchase insertion, `review_payment` and `grant_admin` from A's JWT. All unauthorized operations fail. Attempt service-only `submit_payment` and budget RPC: denied. | Not run |
+| 13 | Revoke/suspend | Admin revokes A's entitlement. Refresh library, retry Edge request: 403. Restore, then suspend: 403 again. Test refund recorded only after external simulated refund; access stays revoked. | Not run |
+| 14 | Android + desktop | Test at 360×800, 412×915, 768×1024, 1440×900, physical Android Chrome and desktop. Test keyboard, zoom, touch, mobile UPI intent, overflow, accessible dialogs, dark mode, refresh/deep links. | Not run |
+| 15 | Feedback | Test slow and failed network, invalid files, empty catalogue, wrong credentials, pending payment, approval, reject, upload and settings errors. UI must show errors and allow retry without falsely reporting success. | Not run |
+
+Additional launch checks: dependency `npm audit` and patch vulnerable versions; inspect DB/RLS policies including anon and authenticated roles; verify SMTP with non-team account; verify bank recipient and permitted business use with owner; set rate limits and CAPTCHA; test file memory/CPU limits and monitor egress; confirm all policy/support text is accurate; enable staff MFA and plan backups; inspect audit events; check service secrets are absent from frontend bundle; verify HTTPS and route rewrites; confirm no private file path in public product row; validate licenses for saleable resources. A manual code/security review is still required.
