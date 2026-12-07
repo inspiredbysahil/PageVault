@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {paymentUri,normalizeReference,validReference,canSubmit,fitScale} from '../src/checkout-rules.ts';
+import {paymentUri,normalizeReference,validReference,canSubmit,fitScale,validEvidence} from '../src/checkout-rules.ts';
 test('one rupee and 49 rupees stay exact',()=>{for(const [p,a] of [[100,'1.00'],[4900,'49.00'],[105,'1.05']])assert.equal(new URL(paymentUri('store@example','PageVault Owner',p,'order123')).searchParams.get('am'),a)});
 test('UPI query encodes payee name and note without changing parameters',()=>{const u=new URL(paymentUri('store@example','Test & Co',100,'order123'));assert.equal(u.protocol,'upi:');assert.equal(u.searchParams.get('pa'),'store@example');assert.equal(u.searchParams.get('pn'),'Test & Co');assert.equal(u.searchParams.get('cu'),'INR')});
 test('reject invalid UPI and amount',()=>{for(const n of [0,-1,NaN,1.2,Infinity])assert.throws(()=>paymentUri('store@example','Store',n,'order123'));assert.throws(()=>paymentUri('bad&am=49','Store',100,'order123'));assert.throws(()=>paymentUri('store@example',' ',100,'order123'))});
@@ -9,3 +9,5 @@ test('only pending or rejected orders may submit',()=>{for(const s of ['pending_
 test('fit width portrait and landscape',()=>{for(const [w,h,pw,ph] of [[360,700,842,595],[800,360,595,842],[1000,700,842,595]])assert.ok(Math.abs(fitScale('width',w,h,pw,ph)*pw-w)<1e-8)});
 test('fit page never clips in either dimension',()=>{for(const [w,h,pw,ph] of [[360,700,842,595],[800,360,595,842],[1000,700,842,595]]){const f=fitScale('page',w,h,pw,ph);assert.ok(f*pw<=w+1e-8);assert.ok(f*ph<=h+1e-8);assert.ok(Math.abs(f*pw-w)<1e-8||Math.abs(f*ph-h)<1e-8)}});
 test('zero-size layout never divides by zero',()=>{assert.equal(fitScale('page',0,400,842,595),0);assert.equal(fitScale('width',400,400,0,595),0)});
+
+test('payment proof is required and limited to accepted image types and sizes',()=>{assert.equal(validEvidence(null),false);assert.equal(validEvidence({size:0,type:'image/png'}),false);assert.equal(validEvidence({size:2097153,type:'image/jpeg'}),false);assert.equal(validEvidence({size:10,type:'application/pdf'}),false);for(const type of ['image/jpeg','image/png','image/webp'])assert.equal(validEvidence({size:2097152,type}),true)});
