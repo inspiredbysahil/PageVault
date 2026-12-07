@@ -19,7 +19,14 @@ export function Reader(){
   })().catch(e=>{if(live)E(errorText(e))});
   return()=>{live=false;void loading?.destroy().catch(()=>{})};
  },[id,retry]);
- useEffect(()=>{const el=viewport.current;if(!el)return;const update=()=>S(prev=>{const width=el.clientWidth,height=el.clientHeight;return prev.width===width&&prev.height===height?prev:{width,height}});update();const observer=new ResizeObserver(update);observer.observe(el);window.addEventListener('resize',update);return()=>{observer.disconnect();window.removeEventListener('resize',update)}},[]);
+ useEffect(()=>{
+  const el=viewport.current;if(!el)return;
+  let timer:number|undefined;
+  const measure=()=>{const gutter=Math.max(0,el.offsetWidth-el.clientWidth);const width=el.offsetWidth-gutter,height=el.offsetHeight-gutter;S(prev=>prev.width===width&&prev.height===height?prev:{width,height})};
+  const update=()=>{window.clearTimeout(timer);timer=window.setTimeout(measure,120)};
+  measure();const observer=new ResizeObserver(update);observer.observe(el,{box:'border-box'});window.addEventListener('resize',update);
+  return()=>{window.clearTimeout(timer);observer.disconnect();window.removeEventListener('resize',update)};
+ },[]);
  useEffect(()=>{const sync=()=>{if(!document.fullscreenElement)F(false)};document.addEventListener('fullscreenchange',sync);return()=>document.removeEventListener('fullscreenchange',sync)},[]);
  useEffect(()=>{if(!full)return;const prev=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=prev}},[full]);
  useEffect(()=>()=>{if(root.current&&document.fullscreenElement===root.current)void document.exitFullscreen().catch(()=>{})},[]);
@@ -28,7 +35,7 @@ export function Reader(){
  useEffect(()=>{viewport.current?.scrollTo({top:0,left:0})},[page,pdf]);
  useEffect(()=>{
   if(!pdf||!canvas.current||size.width<=0||size.height<=0)return;
-  let live=true;let task:ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['render']>|undefined;
+  let live=true;let task:ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['render']>|undefined;let off:HTMLCanvasElement|undefined;
   B(true);RE('');
   (async()=>{
    const p=await pdf.getPage(page);if(!live)return;
@@ -39,13 +46,13 @@ export function Reader(){
    // Render independently of CSS size: native display density or at least a 1920px long edge.
    // Keep mobile allocations bounded and render into a separate canvas to avoid concurrent rendering.
    const density=Math.min(Math.max(window.devicePixelRatio||1,1920/Math.max(v.width,v.height),1),4096/Math.max(v.width,v.height),Math.sqrt(12000000/(v.width*v.height)));
-   const off=document.createElement('canvas');off.width=Math.max(1,Math.floor(v.width*density));off.height=Math.max(1,Math.floor(v.height*density));
+   off=document.createElement('canvas');off.width=Math.max(1,Math.floor(v.width*density));off.height=Math.max(1,Math.floor(v.height*density));
    const ctx=off.getContext('2d',{alpha:false});if(!ctx)throw new Error('Unable to initialize PDF canvas');
    task=p.render({canvasContext:ctx,viewport:v,transform:[off.width/v.width,0,0,off.height/v.height,0,0]});await task.promise;
    if(!live||!canvas.current)return;
    const c=canvas.current;c.width=off.width;c.height=off.height;c.style.width=v.width+'px';c.style.height=v.height+'px';
-   const display=c.getContext('2d',{alpha:false});if(!display)throw new Error('Unable to display PDF canvas');display.drawImage(off,0,0);off.width=0;off.height=0;
-  })().catch(e=>{if(live)RE(errorText(e))}).finally(()=>{if(live)B(false)});
+   const display=c.getContext('2d',{alpha:false});if(!display)throw new Error('Unable to display PDF canvas');display.drawImage(off,0,0);
+  })().catch(e=>{if(live)RE(errorText(e))}).finally(()=>{if(off){off.width=0;off.height=0}if(live)B(false)});
   return()=>{live=false;task?.cancel()};
  },[pdf,page,zoom,fit,size,retry]);
  useEffect(()=>{if(!pdf)return;const t=setTimeout(()=>rpc('save_progress',{p_purchase:id,p_page:page}).catch(e=>notice(errorText(e),true)),500);return()=>clearTimeout(t)},[pdf,page,id]);
@@ -62,8 +69,7 @@ export function Reader(){
    <span className="pv-reader-count">{Math.round(zoom*100)}%</span>
   </div>
   {(error||renderError)&&<div className="pv-reader-error" role="alert">{error||renderError} <Button variant="outline" onClick={()=>R(v=>v+1)}>Retry</Button></div>}
-  {!error&&!pdf&&<p role="status" className="pv-reader-status">Opening protected PDF…</p>}
-  {pdf&&rendering&&<p role="status" className="pv-reader-status">Rendering high-resolution page…</p>}
+  <p role="status" className="pv-reader-status" aria-live="polite">{!error&&!pdf?'Opening protected PDF…':pdf&&rendering?'Rendering high-resolution page…':' '}</p>
   <div ref={viewport} className="pv-reader-viewport" tabIndex={0} aria-label="PDF page, scroll to explore when zoomed">
    <canvas ref={canvas} className="pv-reader-canvas" style={{visibility:pdf&&!error&&!renderError?'visible':'hidden'}} aria-label={'PDF page '+page}/>
   </div>
