@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useParams,Link} from 'react-router-dom';
 import {getDocument,GlobalWorkerOptions,type PDFDocumentProxy} from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import {vault,errorText,supabase} from './lib';
+import {vault,errorText,supabase} from './lib';import {fitScale} from './checkout-rules';
 import {rpc,useApp} from './context';
 import {Button} from './components/ui/button';
 GlobalWorkerOptions.workerSrc=worker;
@@ -19,7 +19,7 @@ export function Reader(){
  const [geometry,G]=useState<{width:number;height:number}|null>(null);
  const [paintZoom,PZ]=useState(1);
  const zoomRef=useRef(1),points=useRef(new Map<number,Point>()),pinch=useRef<{distance:number;zoom:number;anchor:Anchor}|null>(null),anchor=useRef<Anchor|null>(null),resetScroll=useRef(false),gestureFrame=useRef<number>(0);
- const baseScale=geometry&&size.width>0&&size.height>0?(fit==='page'?Math.min(size.width/geometry.width,size.height/geometry.height):size.width/geometry.width):0;
+ const baseScale=geometry&&size.width>0&&size.height>0?fitScale(fit,size.width,size.height,geometry.width,geometry.height):0;
  const displayWidth=geometry?Math.max(1,Math.floor(geometry.width*baseScale*zoom)):1;
  const displayHeight=geometry?Math.max(1,Math.floor(geometry.height*baseScale*zoom)):1;
  function getAnchor(point:Point):Anchor|null{const c=canvas.current;if(!c||!geometry)return null;const b=c.getBoundingClientRect();return {u:(point.x-b.left)/Math.max(1,b.width),v:(point.y-b.top)/Math.max(1,b.height),x:point.x,y:point.y}}
@@ -70,7 +70,7 @@ export function Reader(){
    const p=await pdf.getPage(page);if(!live)return;
    const base=p.getViewport({scale:1});
    const w=Math.max(1,size.width),h=Math.max(1,size.height);
-   const scale=(fit==='page'?Math.min(w/base.width,h/base.height):w/base.width)*paintZoom;
+   const scale=fitScale(fit,w,h,base.width,base.height)*paintZoom;
    const v=p.getViewport({scale});
    // Render independently of CSS size: native display density or at least a 1920px long edge.
    // Keep mobile allocations bounded and render into a separate canvas to avoid concurrent rendering.
